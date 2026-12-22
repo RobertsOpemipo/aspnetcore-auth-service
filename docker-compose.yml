@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: auth
+      POSTGRES_USER: auth
+      POSTGRES_PASSWORD: auth   # local development only
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auth -d auth"]
+      interval: 2s
+      retries: 20
+    volumes: [auth-data:/var/lib/postgresql/data]
+
+  api:
+    build: .
+    image: auth-service:latest
+    environment:
+      ConnectionStrings__Auth: Host=db;Database=auth;Username=auth;Password=auth;Maximum Pool Size=40
+      # Local development only. In production this comes from a secret store: it decrypts
+      # every TOTP secret and private signing key in the database.
+      Auth__EncryptionKey: ZGV2LW9ubHkta2V5LWRvLW5vdC11c2UtaW4tcHJvZCE=
+      # Per client IP. Everything from the host arrives from one Docker gateway address,
+      # so the demo and load test need more headroom than the production default of 30.
+      Auth__RateLimitPerMinute: ${AUTH_RATE_LIMIT:-600}
+    ports: ["8080:8080"]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "dotnet", "Auth.Api.dll", "--healthcheck"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  auth-data:

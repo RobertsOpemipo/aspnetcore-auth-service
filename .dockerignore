@@ -1,0 +1,8 @@
+bin/
+obj/
+**/bin/
+**/obj/
+.git
+tests/
+load/
+*.md
